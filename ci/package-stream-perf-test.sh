@@ -7,19 +7,16 @@ POM_VERSION=$(cat pom.xml | grep -oPm1 '(?<=<version>)[^<]+')
 if [[ $POM_VERSION == *[SNAPSHOT]* ]]
 then
   CURRENT_DATE=$(date --utc '+%Y%m%d-%H%M%S')
-  RELEASE_VERSION="$(cat pom.xml | grep -oPm1 '(?<=<version>)[^<]+')-$CURRENT_DATE"
-  FINAL_NAME="stream-perf-test-$RELEASE_VERSION"
+  RELEASE_VERSION="$POM_VERSION-$CURRENT_DATE"
   SNAPSHOT="true"
-  GPG_SKIP="true"
 else
-  source ./release-versions.txt
-  FINAL_NAME="stream-perf-test-$RELEASE_VERSION"
-  GPG_SKIP="false"
+  RELEASE_VERSION="$POM_VERSION"
 fi
+FINAL_NAME="stream-perf-test-$RELEASE_VERSION"
 
 mkdir packages
 
-./mvnw clean package checksum:files gpg:sign -Dgpg.skip=$GPG_SKIP -Dmaven.test.skip -DfinalName="$FINAL_NAME" --no-transfer-progress
+./mvnw clean package checksum:files -Dgpg.skip=true -Dmaven.test.skip -DfinalName="$FINAL_NAME" --no-transfer-progress
 
 ./mvnw test-compile exec:java -Dexec.mainClass="picocli.AutoComplete" -Dexec.classpathScope=test -Dexec.args="-f -n stream-perf-test com.rabbitmq.stream.perf.AggregatingCommandForAutoComplete" --no-transfer-progress
 cp stream-perf-test_completion packages/stream-perf-test-"$RELEASE_VERSION"_completion
@@ -42,11 +39,6 @@ done
 if [[ $SNAPSHOT = "true" ]]
 then
   echo "release_name=stream-perf-test-$RELEASE_VERSION" >> $GITHUB_ENV
+  echo "release_version=$RELEASE_VERSION" >> $GITHUB_ENV
   echo "tag_name=v-stream-perf-test-$RELEASE_VERSION" >> $GITHUB_ENV
-else
-  echo "release_name=$RELEASE_VERSION" >> $GITHUB_ENV
-  echo "tag_name=v$RELEASE_VERSION" >> $GITHUB_ENV
-  echo "release_branch=$RELEASE_BRANCH" >> $GITHUB_ENV
 fi
-
-echo "release_version=$RELEASE_VERSION" >> $GITHUB_ENV
