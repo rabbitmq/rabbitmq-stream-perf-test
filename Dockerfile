@@ -45,16 +45,23 @@ ENV STREAM_PERF_TEST_HOME="/stream_perf_test"
 
 RUN set -eux; \
     \
-    wget --progress dot:giga --output-document "/usr/local/src/stream-perf-test.jar.asc" "$stream_perf_test_url.asc"; \
     wget --progress dot:giga --output-document "/usr/local/src/stream-perf-test.jar" "$stream_perf_test_url"; \
     STREAM_PERF_TEST_SHA256="$(wget -qO- $stream_perf_test_url.sha256)"; \
     echo "$STREAM_PERF_TEST_SHA256 /usr/local/src/stream-perf-test.jar" | sha256sum --check --strict -; \
     \
-    export GNUPGHOME="$(mktemp -d)"; \
-    gpg --batch --keyserver "$PGP_KEYSERVER" --recv-keys "$RABBITMQ_PGP_FINGERPRINT"; \
-    gpg --batch --verify "/usr/local/src/stream-perf-test.jar.asc" "/usr/local/src/stream-perf-test.jar"; \
-    gpgconf --kill all; \
-    rm -rf "$GNUPGHOME"; \
+    case "$stream_perf_test_url" in \
+      https://github.com/rabbitmq/rabbitmq-java-tools-binaries-dev/*) \
+        echo "Development binary, not signed"; \
+        ;; \
+      *) \
+        wget --progress dot:giga --output-document "/usr/local/src/stream-perf-test.jar.asc" "$stream_perf_test_url.asc"; \
+        export GNUPGHOME="$(mktemp -d)"; \
+        gpg --batch --keyserver "$PGP_KEYSERVER" --recv-keys "$RABBITMQ_PGP_FINGERPRINT"; \
+        gpg --batch --verify "/usr/local/src/stream-perf-test.jar.asc" "/usr/local/src/stream-perf-test.jar"; \
+        gpgconf --kill all; \
+        rm -rf "$GNUPGHOME"; \
+        ;; \
+    esac; \
     \
     mkdir -p "$STREAM_PERF_TEST_HOME"; \
     cp /usr/local/src/stream-perf-test.jar $STREAM_PERF_TEST_HOME/stream-perf-test.jar
