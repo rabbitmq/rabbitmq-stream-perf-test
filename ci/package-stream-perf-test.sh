@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+set -e
+
 POM_VERSION=$(cat pom.xml | grep -oPm1 '(?<=<version>)[^<]+')
 # shellcheck disable=SC2102
 if [[ $POM_VERSION == *[SNAPSHOT]* ]]
@@ -8,14 +10,16 @@ then
   RELEASE_VERSION="$(cat pom.xml | grep -oPm1 '(?<=<version>)[^<]+')-$CURRENT_DATE"
   FINAL_NAME="stream-perf-test-$RELEASE_VERSION"
   SNAPSHOT="true"
+  GPG_SKIP="true"
 else
   source ./release-versions.txt
   FINAL_NAME="stream-perf-test-$RELEASE_VERSION"
+  GPG_SKIP="false"
 fi
 
 mkdir packages
 
-./mvnw clean package checksum:files gpg:sign -Dgpg.skip=false -Dmaven.test.skip -DfinalName="$FINAL_NAME" --no-transfer-progress
+./mvnw clean package checksum:files gpg:sign -Dgpg.skip=$GPG_SKIP -Dmaven.test.skip -DfinalName="$FINAL_NAME" --no-transfer-progress
 
 ./mvnw test-compile exec:java -Dexec.mainClass="picocli.AutoComplete" -Dexec.classpathScope=test -Dexec.args="-f -n stream-perf-test com.rabbitmq.stream.perf.AggregatingCommandForAutoComplete" --no-transfer-progress
 cp stream-perf-test_completion packages/stream-perf-test-"$RELEASE_VERSION"_completion
